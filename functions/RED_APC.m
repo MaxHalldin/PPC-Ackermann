@@ -1,11 +1,11 @@
-function [res,U,inputs,s] = RED_APC(t,y,ref,params)
+function [res,U,inputs,s] = RED_APC(~,y,ref,params)
 %RED_APC One step of URED APC for Ackermann vehicle
-%   t       - Time, unused
+%   ~       - Time, unused
 %   y       - Flat state vector 
 %   ref     - Reference trajectory 
 %   params  - Parameters
 arguments (Input)
-    t
+    ~
     y
     ref
     params
@@ -75,11 +75,11 @@ end
     phidotd = (params.l*sqrt(Y(3)^2 + Y(4)^2) * (ud(2)*Y(3) - Y(4)*ud(1))...
         * (Y(3)^2 + Y(4)^2) - 3*(Y(5)*Y(3) + Y(6)*Y(4)) * (Y(6)*Y(3)...
         - Y(5)*Y(4))) / ((Y(3)^2 + Y(4)^2)^3 + params.l^2 * (Y(6) * Y(3)...
-        - Y(5)*Y(4))^2);
+        - Y(5)*Y(4))^2 + eps);
     
-    wdotd = 1/(sqrt(Y(3)^2+Y(4)^2))^3 * ...
+    wdotd = 1/sqrt(Y(3)^2+Y(4)^2+eps)^3 * ...
         ( (Y(3)^2+Y(4)^2) * (Y(5)^2+Y(6)^2 + ud(1)*Y(4)+ud(2)*Y(3)) - ...
-        ( Y(3)*Y(5) + Y(4)*Y(6) )^2 );
+        ( Y(3)*Y(5) + Y(4)*Y(6) )^2 + eps );
 
 
     Fd = (params.M1+params.M2+params.M2*tan(phi)^2)*wd + ...
@@ -87,9 +87,9 @@ end
     
     % Input Saturation
     phidot = sat(phidotd, params.phidotbar);
-    F = sat(Fd, params.Fbar);
+    F = sat2(Fd, params.Fbar);
     w = (F-params.M2*phidot*sin(phi)/(cos(phi)^3)) / ...
-        (params.M1 + params.M2 + params.M1*tan(phi));
+        (params.M1 + params.M2 + params.M1*tan(phi)+eps);
 
     a = u1*wdotd+u1^2*w^2-w^2-u1^4*tan(phi)^2/params.l^2;
     b = (u1/params.l)*( phidotd*u1*(1+tan(phi)^2) + u1^2*w*tan(phi) );
@@ -98,13 +98,15 @@ end
     u(2) = (a+b)/(2*Y(3)+eps);
     u = u.';
     
-    cond = ( (abs(u(1))<abs(ud(1))) && (abs(u(2))<abs(ud(2))) );
-    u = cond*u + ~cond*ud; % Use ud if inputs are not saturated.
+    % cond = abs(u(1))<=abs(ud(1)) || abs(u(2))<abs(ud(2));
+    % u = ud + cond*(u-ud); % Use ud if inputs are not saturated.
+    cond = [abs(u(1))<=abs(ud(1)) abs(u(2))<abs(ud(2))];
+    u = ud + (u-ud).*cond.';
     U = [u; ud];
 
     inputs = [F; Fd; phidot; phidotd];
 
-    rhodot = (u-ud)./xi - params.lu.*(rho - params.rho_inf);
+    rhodot = (u-ud)./(xi+eps) - params.lu.*(rho - params.rho_inf);
 
     ydot = params.A*Y + params.B*u;
 

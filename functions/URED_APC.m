@@ -1,11 +1,11 @@
-function [res,U,inputs,s] = URED_APC(t,y,ref,params)
+function [res,U,inputs,s] = URED_APC(~,y,ref,params)
 %URED_APC One step of URED APC for Ackermann vehicle
-%   t       - Time, unused
+%   ~       - Time, unused
 %   y       - Flat state vector 
 %   ref     - Reference trajectory 
 %   params  - Parameters
 arguments (Input)
-    t 
+    ~
     y
     ref
     params
@@ -83,7 +83,7 @@ end
     
     % Input Saturation
     phidot = sat(phidotd, params.phidotbar);
-    F = sat(Fd, params.Fbar);
+    F = sat2(Fd, params.Fbar);
     w = (F-u1*params.M2*phidot*sin(phi)/(cos(phi)^3)) / ...
         (params.M1 + params.M2 + params.M1*tan(phi));
     
@@ -94,11 +94,12 @@ end
     u(2) = (a+b)/(2*Y(3)+eps);
     u = u.';
     
-    
-    cond = ( (abs(u(1))<=abs(ud(1))) && (abs(u(2))<=abs(ud(2))) );
-    u = cond*u + ~cond*ud; % Use ud if inputs are not saturated.
+    % cond = abs(u(1))<=abs(ud(1)) || abs(u(2))<abs(ud(2));
+    % u = ud + cond*(u-ud); % Use ud if inputs are not saturated.
+    cond = [abs(u(1))<=abs(ud(1)) abs(u(2))<abs(ud(2))];
+    u = ud + (u-ud).*cond.';
     U = [u; ud];
-    
+
     inputs = [F; Fd; phidot; phidotd];
     
     rhodot = (u-ud)./xi - params.lu.*(rho - params.rho_inf);
